@@ -2,6 +2,8 @@
 // every check here is a plain string/regex rule, safe to run in the browser or on the server.
 // Ported from the standalone Cue Card Validator tool so both places enforce identical rules.
 
+import { words } from "@/lib/cards";
+
 export type Issue = { line: number; msg: string; hint?: string };
 
 export type CardResult = {
@@ -275,8 +277,65 @@ function classifyStray(lines: string[], i: number): [string, string] {
   return ["Stray \"---\" outside a card metadata block.", "--- may only be a card's opening or closing metadata delimiter. Remove it, or wrap the surrounding content in its own card."];
 }
 
-/** Validates a whole HackMD file (one or many cards). Pure function, no I/O, no LLM calls. */
-export function validateMarkdown(text: string): ValidationResult {
+/** Shorter sentences ("Open the Project.") recur naturally, so they are not compared. */
+const MIN_REPEAT_WORDS = 8;
+
+function occurrences(haystack: string, needle: string): number {
+  let n = 0;
+  for (let i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + needle.length - 1)) n++;
+  return n;
+}
+
+/**
+ * Sentences that appear in the cards more often than in the script — the sign of a section copied
+ * twice, which per-section generation and audit can't see. Flags the extra copies, not the first.
+ * Only catches near word-for-word repeats. "Correct Answer" lines restate a quiz option by design.
+ */
+function findRepeats(lines: string[], spans: CardSpan[], source: string): { card: number; issue: Issue }[] {
+  const flat = (w: string[]) => ` ${w.join(" ")} `;
+  const sentences: { card: number; line: number; text: string; key: string; end: number }[] = [];
+  let output = " "; // every card's words in order; `end` marks where each sentence's line stops
+  spans.forEach((c, card) => {
+    let inStyle = false;
+    for (let i = c.bodyStart; i < c.bodyEnd; i++) {
+      if (lines[i].includes("<style>")) inStyle = true;
+      if (!inStyle) {
+        const lineWords = words(lines[i]);
+        if (lineWords.length) output += `${lineWords.join(" ")} `;
+        if (!lines[i].includes("Correct Answer")) {
+          for (const text of lines[i].split(/(?<=[.?!])\s+/)) {
+            const w = words(text);
+            if (w.length >= MIN_REPEAT_WORDS) sentences.push({ card, line: i + 1, text: text.trim(), key: flat(w), end: output.length });
+          }
+        }
+      }
+      if (lines[i].includes("</style>")) inStyle = false;
+    }
+  });
+
+  const script = flat(words(source));
+  return sentences.flatMap((s) => {
+    // Which copy this is, counting earlier ones even where they sit inside a longer sentence.
+    const nth = occurrences(output.slice(0, s.end), s.key);
+    const inScript = occurrences(script, s.key);
+    if (inScript === 0 || nth <= inScript) return [];
+    const preview = s.text.length > 60 ? `${s.text.slice(0, 60)}…` : s.text;
+    return [{
+      card: s.card,
+      issue: {
+        line: s.line,
+        msg: `Repeated text: "${preview}"`,
+        hint: `The script has this ${inScript === 1 ? "once" : `${inScript} times`}, the cards have it more often. Delete the extra copy.`,
+      },
+    }];
+  });
+}
+
+/**
+ * Validates a whole HackMD file (one or many cards). Pure function, no I/O, no LLM calls. With the
+ * lecture script as `source`, also warns about content repeated more often than the script has it.
+ */
+export function validateMarkdown(text: string, source = ""): ValidationResult {
   const lines = text.split(/\r?\n/);
   const spans = splitCardSpans(lines);
   const results = spans.map((c) => ({ ...validateCard(lines, c), open: c.open, bodyEnd: c.bodyEnd }));
@@ -295,6 +354,8 @@ export function validateMarkdown(text: string): ValidationResult {
       else docErrors.push({ line: i + 1, msg, hint });
     }
   }
+
+  if (source) for (const r of findRepeats(lines, spans, source)) results[r.card].warnings.push(r.issue);
 
   if (spans.length === 0 && docErrors.length === 0) {
     docErrors.push({ line: 1, msg: "No card metadata block detected.", hint: "Each card must start with --- , list its attributes, then close with --- ." });

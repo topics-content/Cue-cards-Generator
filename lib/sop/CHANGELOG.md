@@ -200,3 +200,4 @@ duplicated another rule or actively fought the CRITICAL wording-fidelity rule in
     skips quiz and Explanation cards), so it reads ahead of that quiz; first version merged it into the
     Explanation card, which was reverted. prose-cards.md unchanged: its source has no `##` headings, so
     the step is a no-op there. No eval run.
+\n2026-12-07: continuity note (lib/prompts.ts runningSummary) no longer includes the previous output's text. The model had copied it into the next section.\n

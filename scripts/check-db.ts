@@ -38,6 +38,7 @@ const checks: [string, string, () => PromiseLike<{ error: { message: string } | 
     "0006_concurrency.sql",
     () => db.rpc("release_budget_reservation", { p_deck_id: "00000000-0000-0000-0000-000000000000", p_amount: 0 }),
   ],
+  ["decks.splitter_version column", "0011_splitter_version.sql", () => db.from("decks").select("splitter_version").limit(1)],
   ["uploads storage bucket (private, 20 MB)", "0010_uploads_bucket.sql", checkUploadsBucket],
 ];
 

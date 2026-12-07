@@ -1,6 +1,8 @@
 // Task framing only. The SOP rules and the example pair live in lib/sop/ and are yours to write.
 // Both passes share the same system prefix so the second pass reads it from cache.
 
+import { splitCards } from "@/lib/cards";
+
 // Placed first in every pass, and repeated in the audit's checklist, because a model instruction
 // buried after other rules gets followed less reliably than one stated up front and reinforced.
 const FIDELITY_RULE = `CRITICAL — do not reword the script:
@@ -80,11 +82,12 @@ export function pass2Prompt(o: { index: number; total: number; section: string; 
 }
 
 /**
- * Deterministic running summary carried between sections (no extra LLM call):
- * how many sections are done, plus the tail of the latest output so numbering continues.
+ * Deterministic running summary carried between sections (no extra LLM call): how many sections are
+ * done and the last quiz title, so numbering continues. Never any text from the previous output —
+ * neither body nor titles/headings: the model copied whatever it was shown into the next section.
  */
 export function runningSummary(completedSections: string[]): string {
   if (completedSections.length === 0) return "";
-  const last = completedSections[completedSections.length - 1].trimEnd();
-  return `${completedSections.length} section(s) already done. The last section's output ended with:\n${last.slice(-1200)}`;
+  const quiz = completedSections.flatMap(splitCards).filter((c) => c.cardType === "quiz_card").pop();
+  return `${completedSections.length} section(s) already done.` + (quiz ? `\nLast quiz: ${quiz.title}` : "");
 }

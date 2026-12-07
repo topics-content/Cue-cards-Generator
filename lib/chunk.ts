@@ -5,16 +5,19 @@ export const MAX_SECTION_CHARS = 16_000;
 export const MIN_SECTION_CHARS = 2_000;
 
 const HEADING = /^#{1,2}\s/;
+const SUBHEADING = /^###\s/;
+/** Stored per deck (decks.splitter_version): saved sections are matched by index, so a deck must always be re-split the way it was first split. */
+export const SPLITTER_VERSION = 2;
 const FENCE = /^\s*(```|~~~)/;
 
-/** Split into lines (keeping newlines) and cut before each #/## heading that is outside a code fence. */
-function splitAtHeadings(text: string): string[] {
+/** Split into lines (keeping newlines) and cut before each matching heading that is outside a code fence. */
+function splitAtHeadings(text: string, heading = HEADING): string[] {
   const blocks: string[] = [];
   let cur = "";
   let inFence = false;
   for (const line of text.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
     if (FENCE.test(line)) inFence = !inFence;
-    if (!inFence && HEADING.test(line) && cur) {
+    if (!inFence && heading.test(line) && cur) {
       blocks.push(cur);
       cur = "";
     }
@@ -63,12 +66,32 @@ function splitOversized(block: string, max: number): string[] {
   return pieces;
 }
 
+/** Cut an oversized block at ### headings and pack those up to max, so a numbered list under one ### stays whole. */
+function splitAtSubheadings(block: string, max: number): string[] {
+  const pieces: string[] = [];
+  let cur = "";
+  for (const sub of splitAtHeadings(block, SUBHEADING)) {
+    if (cur && cur.length + sub.length > max) {
+      pieces.push(cur);
+      cur = "";
+    }
+    if (sub.length > max) {
+      pieces.push(...splitOversized(cur + sub, max));
+      cur = "";
+    } else cur += sub;
+  }
+  if (cur) pieces.push(cur);
+  return pieces;
+}
+
 export function splitSections(
   text: string,
   max = MAX_SECTION_CHARS,
   min = MIN_SECTION_CHARS,
+  version = SPLITTER_VERSION,
 ): string[] {
-  const blocks = splitAtHeadings(text).flatMap((b) => (b.length > max ? splitOversized(b, max) : [b]));
+  const shrink = version >= 2 ? splitAtSubheadings : splitOversized;
+  const blocks = splitAtHeadings(text).flatMap((b) => (b.length > max ? shrink(b, max) : [b]));
   const sections: string[] = [];
   let cur = "";
   for (const block of blocks) {

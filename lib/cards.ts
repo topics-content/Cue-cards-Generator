@@ -144,23 +144,41 @@ export function addTableStyle(text: string): string {
   return out.join("\n");
 }
 
-const normalizeHeading = (s: string) => s.replace(/<[^>]*>/g, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+/** Heading text for comparison: no HTML, case, punctuation, or leading "Section 3" / "3.1" numbering. */
+const normalizeHeading = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, "")
+    .toLowerCase()
+    .replace(/^\s*(section\s*)?\d+(\.\d+)*\s*[.:)–—-]*\s*/, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
 
-function sourceH2s(source: string): Set<string> {
-  const out = new Set<string>();
+/** Just the words, so a card's text can be found in the script despite added HTML, links or backticks. */
+export const words = (s: string) =>
+  s
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\]\([^)]*\)/g, " ")
+    .toLowerCase()
+    .match(/[\p{L}\p{M}\p{N}]+/gu) ?? [];
+
+const RUN = 6;
+const runs = (w: string[]) => w.slice(0, Math.max(0, w.length - RUN + 1)).map((_, i) => w.slice(i, i + RUN).join(" "));
+
+type SourceSection = { headings: Set<string>; runs: Set<string> };
+
+/** The script cut at its `##` headings (index 0 is whatever comes before the first). Empty if it has none. */
+function sourceSections(source: string): SourceSection[] {
+  const chunks: { headings: string[]; lines: string[] }[] = [{ headings: [], lines: [] }];
   let inFence = false;
   for (const line of source.split("\n")) {
-    if (/^\s*(```|~~~)/.test(line)) {
-      inFence = !inFence;
-      continue;
-    }
-    const m = !inFence && line.match(/^##\s+(.+?)\s*#*\s*$/);
-    if (m) {
-      const n = normalizeHeading(m[1]);
-      if (n) out.add(n);
-    }
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    const m = !inFence && line.match(/^(#{2,6})\s+(.+?)\s*#*\s*$/);
+    if (m && m[1] === "##") chunks.push({ headings: [], lines: [] });
+    const chunk = chunks[chunks.length - 1];
+    if (m) chunk.headings.push(normalizeHeading(m[2]));
+    chunk.lines.push(line);
   }
-  return out;
+  if (chunks.length === 1) return [];
+  return chunks.map((c) => ({ headings: new Set(c.headings.filter(Boolean)), runs: new Set(runs(words(c.lines.join("\n")))) }));
 }
 
 function demoteHeadings(body: string): string {
@@ -176,53 +194,58 @@ function demoteHeadings(body: string): string {
 }
 
 /**
- * Structure only — never touches a card's words. Every card should line up with a `##` heading in
- * the source script (matched on the card's title, or failing that its opening body heading, ignoring
- * case and punctuation). A card that doesn't is folded into the nearest card above it that isn't a
- * quiz or a "Quiz N Explanation" (so a section after a quiz joins its parent section's card, ahead of
- * the quiz in reading order): its heading stays as an H3, its own headings move one level down,
- * durations add up and its description is dropped. Quiz cards, "Quiz N Explanation", Agenda and
- * Unlock Assignment have no `##` of their own and are left alone, and the first card never merges. A
- * source with no `##` headings is returned unchanged.
+ * Structure only — never touches a card's words. One card per `##` section of the source script: each
+ * card is placed in a section by where its text comes from (titles are the model's own wording, so
+ * they are only a fallback), and a later card from the same section is folded into that section's card
+ * as an H3 — its headings move one level down, durations add up and its description is dropped. A card
+ * after a quiz joins its section's card above the quiz. Quiz cards, "Quiz N Explanation", Agenda and
+ * Unlock Assignment are never merged, nor is a card that can't be placed in any section. A source
+ * with no `##` headings is returned unchanged.
  */
 export function alignCardsToHeadings(text: string, source: string): string {
-  const h2s = sourceH2s(source);
+  const sections = sourceSections(source);
   const starts = frontmatterStarts(text);
-  if (h2s.size === 0 || starts.length < 2) return text;
+  if (sections.length === 0 || starts.length < 2) return text;
 
-  type Part = { head: string; fm: string; body: string };
-  const parts: Part[] = starts.map((s, i) => ({
-    head: text.slice(s.start, s.end),
-    fm: s.fm,
-    body: text.slice(s.end, i + 1 < starts.length ? starts[i + 1].start : text.length),
-  }));
-
-  const isQuiz = (p: Part) => field(p.fm, "card_type") === "quiz_card";
-  const isExplanation = (p: Part) => /^quiz\s*\d+\s*explanation$/i.test(field(p.fm, "title"));
-  const firstHeading = (p: Part) => p.body.match(/^\s*#{1,6}\s+(\S.*)$/m)?.[1] ?? "";
-  const isAligned = (p: Part) => {
+  type Part = { head: string; fm: string; body: string; section: number | null };
+  const isQuiz = (p: { fm: string }) => field(p.fm, "card_type") === "quiz_card";
+  const isStandalone = (p: { fm: string }) => {
     const title = field(p.fm, "title");
-    if (isQuiz(p) || /^quiz\s*\d+\s*explanation$/i.test(title) || /^unlock assignment/i.test(title) || normalizeHeading(title) === "agenda") return true;
-    return h2s.has(normalizeHeading(title)) || h2s.has(normalizeHeading(firstHeading(p)));
+    return isQuiz(p) || /^quiz\s*\d+(\.\d+)*\s*explanation\b/i.test(title) || /^unlock assignment/i.test(title) || normalizeHeading(title) === "agenda";
   };
 
-  const kept: Part[] = [parts[0]];
-  for (const p of parts.slice(1)) {
-    if (isAligned(p)) {
+  /** The section holding most of the card's text; failing that, one with a heading matching its title or first heading. */
+  const sectionOf = (fm: string, body: string, previous: number): number | null => {
+    const mine = runs(words(body));
+    const hits = sections.map((s) => mine.filter((r) => s.runs.has(r)).length);
+    const best = Math.max(...hits);
+    if (best > 0) return hits[previous] === best ? previous : hits.indexOf(best);
+    const names = [field(fm, "title"), body.match(/^\s*#{1,6}\s+(\S.*)$/m)?.[1] ?? ""].map(normalizeHeading).filter(Boolean);
+    const found = sections.findIndex((s) => names.some((n) => s.headings.has(n)));
+    return found < 0 ? null : found;
+  };
+
+  const kept: Part[] = [];
+  let previous = 0;
+  starts.forEach((s, i) => {
+    const body = text.slice(s.end, i + 1 < starts.length ? starts[i + 1].start : text.length);
+    const p: Part = { head: text.slice(s.start, s.end), fm: s.fm, body, section: null };
+    if (isStandalone(p)) {
       kept.push(p);
-      continue;
+      return;
     }
-    let target = kept.length - 1;
-    while (target >= 0 && (isQuiz(kept[target]) || isExplanation(kept[target]))) target--;
-    if (target < 0) {
+    p.section = sectionOf(p.fm, body, previous);
+    if (p.section !== null) previous = p.section;
+    const above = p.section === null ? undefined : [...kept].reverse().find((k) => k.section === p.section);
+    if (!above) {
       kept.push(p);
-      continue;
+      return;
     }
-    const above = kept[target];
-    const opensWithHeading = /^\s*#{1,6}\s+\S/.test(p.body);
-    const body = demoteHeadings(p.body).trim();
-    const added = opensWithHeading ? body : `### ${field(p.fm, "title")}\n\n${body}`;
-    const gap = p.body.match(/\s*$/)?.[0] ?? "";
+
+    const opensWithHeading = /^\s*#{1,6}\s+\S/.test(body);
+    const demoted = demoteHeadings(body).trim();
+    const added = opensWithHeading ? demoted : `### ${field(p.fm, "title")}\n\n${demoted}`;
+    const gap = body.match(/\s*$/)?.[0] ?? "";
     above.body = above.body.replace(/\s+$/, "") + "\n\n" + added + gap;
 
     const a = field(above.fm, "duration");
@@ -232,7 +255,7 @@ export function alignCardsToHeadings(text: string, source: string): string {
       above.head = above.head.replace(/^duration:[ \t]*.*$/m, `duration: ${total}`);
       above.fm = above.fm.replace(/^duration:[ \t]*.*$/m, `duration: ${total}`);
     }
-  }
+  });
   return text.slice(0, starts[0].start) + kept.map((p) => p.head + p.body).join("");
 }
 

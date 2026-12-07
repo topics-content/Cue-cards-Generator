@@ -44,7 +44,7 @@ Anything that must appear on every view (e.g. `addTableStyle`, `alignCardsToHead
 
 ### Card boundaries
 
-The model decides where `---` cards go, guided by the SOP; code only detects them (`frontmatterStarts` in `lib/cards.ts`: a `---` block counts as a card only if it contains `card_type:`). After generation, `alignCardsToHeadings` folds any card that doesn't match a source `##` heading into the card above it (heading kept as H3, durations summed; the target skips quiz and Explanation cards). It is a no-op when the source has no `##`, and quiz, "Quiz N Explanation", Agenda and Unlock Assignment cards are exempt. The SOP's "When to start a new cue card" and `notebook-cards.md` are written to produce the same shape, so keep the three in agreement.
+The model decides where `---` cards go, guided by the SOP; code only detects them (`frontmatterStarts` in `lib/cards.ts`: a `---` block counts as a card only if it contains `card_type:`). After generation, `alignCardsToHeadings` keeps one card per source `##` section: a card is placed in a section by where its text comes from (title only as fallback), and later cards of the same section fold into it as H3 with durations summed. It is a no-op when the source has no `##`, and quiz, "Quiz N Explanation", Agenda, Unlock Assignment and unplaceable cards are exempt. Test it against a real deck's titles, not idealised ones. The SOP's "When to start a new cue card" and `notebook-cards.md` are written to produce the same shape, so keep the three in agreement.
 
 ### Tables and `<style>`
 
@@ -52,7 +52,7 @@ The model decides where `---` cards go, guided by the SOP; code only detects the
 
 ### Validator and editing
 
-`lib/validateCards.ts` is a deterministic, LLM-free validator run in the browser (`DeckEditor`, Save is disabled until the latest Validate has zero errors) and again server-side in `app/api/decks/[id]/complete`, which is the only thing that can flip `review_status` to `completed`. The raw pane is CodeMirror 6 (`lib/markdownEditor.ts` for the editor, `lib/markdownGrammar.ts` for the static highlighter), not a WYSIWYG editor. There is no table-insert UI; tables are typed as GFM by hand.
+`lib/validateCards.ts` is a deterministic, LLM-free validator (given the script, it also warns about content repeated across cards) run in the browser (`DeckEditor`, Save is disabled until the latest Validate has zero errors) and again server-side in `app/api/decks/[id]/complete`, which is the only thing that can flip `review_status` to `completed`. The raw pane is CodeMirror 6 (`lib/markdownEditor.ts` for the editor, `lib/markdownGrammar.ts` for the static highlighter), not a WYSIWYG editor. There is no table-insert UI; tables are typed as GFM by hand.
 
 ## Gotchas
 

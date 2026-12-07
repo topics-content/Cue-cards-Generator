@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { DeckRunner } from "@/components/DeckRunner";
 import { durationMs } from "@/lib/admin-stats";
 import { getUser } from "@/lib/auth";
-import { splitSections } from "@/lib/chunk";
+import { MAX_SECTION_CHARS, MIN_SECTION_CHARS, splitSections } from "@/lib/chunk";
 import { budgetTiers, capAt, nextCapAfter } from "@/lib/budget";
 import { getDeckDetail } from "@/lib/queries";
 
@@ -15,7 +15,7 @@ export default async function DeckPage({ params }: { params: { id: string } }) {
   // Owner or admin only. Everyone else gets the same 404 as a missing id.
   if (!deck || (deck.createdBy !== user.email && !user.isAdmin)) notFound();
 
-  const sections = splitSections(deck.source);
+  const sections = splitSections(deck.source, MAX_SECTION_CHARS, MIN_SECTION_CHARS, deck.splitterVersion);
   const tiers = budgetTiers();
   const drafts = sections.map((_, i) => deck.sections.find((s) => s.index === i)?.draft ?? "");
   const outputs = sections.map((_, i) => deck.sections.find((s) => s.index === i)?.output ?? "");

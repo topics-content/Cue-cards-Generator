@@ -1,4 +1,5 @@
 import "server-only";
+import { SPLITTER_VERSION } from "@/lib/chunk";
 import { addTableStyle, alignCardsToHeadings } from "@/lib/cards";
 import { db } from "@/lib/db";
 import type { Usage } from "@/lib/usage";
@@ -66,6 +67,8 @@ export async function createDeck(d: {
       model: d.model,
       source_chars: d.sourceChars,
       source_md: d.sourceMd,
+      // Written by the code that does the splitting, never left to a database default (see 0011).
+      splitter_version: SPLITTER_VERSION,
     })
     .select("id")
     .single();

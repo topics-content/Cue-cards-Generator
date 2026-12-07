@@ -135,73 +135,66 @@ describe("addTableStyle", () => {
 describe("alignCardsToHeadings", () => {
   const card = (title: string, body: string, o: { type?: string; duration?: number } = {}) =>
     `---\ntitle: ${title}\ndescription: ${title}\nduration: ${o.duration ?? 60}\ncard_type: ${o.type ?? "cue_card"}\n---\n\n${body}\n\n`;
-  const source = "## Setting the Scene: GreenSort\ntext\n## Section 1: From One\ntext\n### Notation\ntext\n";
+  const intro = "Collect every complaint before the class starts today.";
+  const prep = "Open the sheet and start the local model first.";
+  const one = "Last Saturday one change fixed one reply only.";
+  const after = "A second check reads the very same reply again.";
+  const two = "Five answers read well and are still wrong here.";
+  const source = `## Instructor preparation\n${prep}\n## 1. Where the test stopped\n${intro}\n${one}\n### 1.2 Today's question\n${after}\n## 2. Answers that are wrong\n### 2.1 Five ways\n${two}\n`;
+  const quiz = card("Quiz 1.1", "# Question\nq\n\n# Choices\n- [x] a\n- [ ] b", { type: "quiz_card" });
+  const titles = (out: string) => splitCards(out).map((c) => c.title);
 
   it("returns the text unchanged when the source has no ## headings", () => {
-    const text = card("One", "## A\nx") + card("Whatever", "## B\ny");
-    expect(alignCardsToHeadings(text, "plain script, **bold** only")).toBe(text);
+    const text = card("One", one) + card("Two", after);
+    expect(alignCardsToHeadings(text, `plain script\n${one}\n${after}`)).toBe(text);
   });
 
-  it("leaves cards alone when each title matches a source ## heading, ignoring case and punctuation", () => {
-    const text = card("Setting The Scene GreenSort", "x") + card("Section 1 From One", "y");
+  it("keeps one card per ## section even when titles are worded differently", () => {
+    const text = card("Instructor Preparation", prep) + card("Where the Test Stopped", one) + card("Five Ways", `## 2.1 Five Ways\n${two}`);
     expect(alignCardsToHeadings(text, source)).toBe(text);
   });
 
-  it("folds a card with no matching ## heading into the card above, keeping its heading", () => {
-    const text = card("Section 1 From One", "intro", { duration: 100 }) + card("Notation Basics", "## Notation\nsymbols\n### Deeper\nmore", { duration: 50 });
+  it("folds a later card from the same section in as an H3, adding durations", () => {
+    const text = card("Where the Test Stopped", one, { duration: 100 }) + card("Today", `## Today's Question\n${after}\n### Deeper\nmore`, { duration: 50 });
     const out = alignCardsToHeadings(text, source);
-    expect(splitCards(out)).toHaveLength(1);
-    expect(out).toContain("intro");
-    expect(out).toContain("### Notation\nsymbols\n#### Deeper\nmore");
+    expect(titles(out)).toEqual(["Where the Test Stopped"]);
+    expect(out).toContain(`### Today's Question\n${after}\n#### Deeper\nmore`);
     expect(out).toContain("duration: 150");
-    expect(out).not.toContain("title: Notation Basics");
   });
 
   it("uses the card's title as an H3 when its body doesn't open with a heading", () => {
-    const text = card("Section 1 From One", "intro") + card("Playground", "just text");
-    expect(alignCardsToHeadings(text, source)).toContain("### Playground\n\njust text");
+    const text = card("Where", one) + card("Playground", after);
+    expect(alignCardsToHeadings(text, source)).toContain(`### Playground\n\n${after}`);
   });
 
-  it("keeps a card whose opening body heading matches a ## heading, even if the title differs", () => {
-    const text = card("Section 1 From One", "intro") + card("A nicer title", "## Setting the Scene: GreenSort\nx");
-    expect(splitCards(alignCardsToHeadings(text, source))).toHaveLength(2);
+  it("never merges quiz or dotted-number explanation cards; a section card after them joins its section above", () => {
+    const text = card("Where", one) + quiz + card("Quiz 1.1 Explanation - why", intro) + card("Today", after);
+    const out = alignCardsToHeadings(text, source);
+    expect(titles(out)).toEqual(["Where", "Quiz 1.1", "Quiz 1.1 Explanation - why"]);
+    expect(splitCards(out)[0].body).toContain(after);
+    expect(splitCards(out)[2].body).toBe(intro);
   });
 
-  it("never touches quiz cards, explanation cards, Agenda or Unlock Assignment", () => {
-    const text =
-      card("Section 1 From One", "intro") +
-      card("Quiz 1", "# Question\nq\n\n# Choices\n- [x] a\n- [ ] b", { type: "quiz_card" }) +
-      card("Quiz 1 Explanation", "e") +
-      card("Agenda", "a") +
-      card("Unlock Assignment & ask learner to solve in live class", "u");
+  it("never merges Agenda, Unlock Assignment, or a card it cannot place", () => {
+    const text = card("Where", one) + card("Agenda", after) + card("Unlock Assignment & solve", after) + card("Mystery", "nothing like it");
     expect(alignCardsToHeadings(text, source)).toBe(text);
   });
 
-  it("skips quiz and explanation cards: a section after a quiz joins the content card above them", () => {
-    const quiz = card("Quiz 1", "# Question\nq\n\n# Choices\n- [x] a\n- [ ] b", { type: "quiz_card" });
-    const text = card("Section 1 From One", "intro") + quiz + card("Quiz 1 Explanation", "e") + card("Playground", "## Playground\nsliders");
-    const out = alignCardsToHeadings(text, source);
-    const cards = splitCards(out);
-    expect(cards.map((c) => c.title)).toEqual(["Section 1 From One", "Quiz 1", "Quiz 1 Explanation"]);
-    expect(cards[0].body).toContain("### Playground\nsliders");
-    expect(cards[2].body).toBe("e");
+  it("places a very short card by its title, ignoring numbering", () => {
+    const text = card("Where", one) + card("1.2 Today's question", "Think.");
+    expect(titles(alignCardsToHeadings(text, source))).toEqual(["Where"]);
   });
 
-  it("never merges into a quiz card, and never moves the first card", () => {
-    const quiz = card("Quiz 1", "# Question\nq\n\n# Choices\n- [x] a\n- [ ] b", { type: "quiz_card" });
-    expect(splitCards(alignCardsToHeadings(quiz + card("Orphan", "y"), source))).toHaveLength(2);
-    expect(splitCards(alignCardsToHeadings(card("Orphan First", "x") + card("Section 1 From One", "y"), source))).toHaveLength(2);
-  });
-
-  it("merges several in a row into the same card, and is idempotent", () => {
-    const text = card("Section 1 From One", "intro") + card("Extra One", "## Extra One\na") + card("Extra Two", "## Extra Two\nb");
+  it("merges several in a row, and is idempotent", () => {
+    const text = card("Where", one) + card("Extra One", intro) + card("Extra Two", after);
     const once = alignCardsToHeadings(text, source);
-    expect(splitCards(once)).toHaveLength(1);
+    expect(titles(once)).toEqual(["Where"]);
     expect(once.indexOf("### Extra One")).toBeLessThan(once.indexOf("### Extra Two"));
     expect(alignCardsToHeadings(once, source)).toBe(once);
   });
 
   it("ignores ## lines inside code fences in the source", () => {
-    expect(alignCardsToHeadings(card("One", "x") + card("Two", "y"), "```\n## One\n## Two\n```\nplain")).toBe(card("One", "x") + card("Two", "y"));
+    const text = card("One", one) + card("Two", after);
+    expect(alignCardsToHeadings(text, "```\n## One\n## Two\n```\nplain")).toBe(text);
   });
 });

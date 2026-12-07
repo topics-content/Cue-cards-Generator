@@ -188,3 +188,28 @@ describe("validateMarkdown", () => {
     expect(r.docErrors[0].msg).toContain("No card metadata block detected.");
   });
 });
+
+describe("repeated content against the script", () => {
+  const card = (title: string, body: string) => `---\ntitle: ${title}\ndescription: ${title}\nduration: 60\ncard_type: cue_card\n---\n\n## ${title}\n\n${body}\n\n`;
+  const line = "Open the link from the chat and make your own copy of the sheet.";
+  const warnings = (md: string, source: string) => validateMarkdown(md, source).cards.flatMap((c) => c.warnings.map((w) => [c.index, w.msg.split(":")[0]]));
+
+  it("flags only the extra copy, even when its formatting differs", () => {
+    const md = card("One", `1. **Copy it.** ${line}`) + card("Two", line);
+    expect(warnings(md, line)).toEqual([[2, "Repeated text"]]);
+  });
+
+  it("allows what the script itself repeats", () => {
+    expect(warnings(card("One", line) + card("Two", line), `${line}\n\n${line}`)).toEqual([]);
+  });
+
+  it("ignores short lines, Correct Answer lines, and does nothing without a script", () => {
+    const md = card("One", `Open the sheet.\n${line}`) + card("Two", `Open the sheet.\n**Correct Answer:** ${line}`);
+    expect(warnings(md, `Open the sheet.\n${line}`)).toEqual([]);
+    expect(validateMarkdown(card("One", line) + card("Two", line)).totalWarnings).toBe(0);
+  });
+
+  it("is a warning, not an error, so it never blocks Save", () => {
+    expect(validateMarkdown(card("One", line) + card("Two", line), line).totalErrors).toBe(0);
+  });
+});

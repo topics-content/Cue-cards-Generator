@@ -73,7 +73,7 @@ export function DeckEditor(p: Props) {
 
   const [text, setText] = useState(p.markdown);
   const [savedText, setSavedText] = useState(p.markdown);
-  const [result, setResult] = useState<ValidationResult>(() => validateMarkdown(p.markdown));
+  const [result, setResult] = useState<ValidationResult>(() => validateMarkdown(p.markdown, p.source));
   const [validatedText, setValidatedText] = useState(p.markdown);
   const [reviewStatus, setReviewStatus] = useState(p.initialReviewStatus);
   const [saving, setSaving] = useState(false);
@@ -190,7 +190,7 @@ export function DeckEditor(p: Props) {
   }
 
   function revalidate() {
-    setResult(validateMarkdown(text));
+    setResult(validateMarkdown(text, p.source));
     setValidatedText(text);
     setPanelOpen(true);
   }

@@ -44,4 +44,25 @@ describe("splitSections", () => {
     expect(s.length).toBeGreaterThan(1);
     for (const sec of s) expect(sec.length).toBeLessThanOrEqual(16_000);
   });
+
+  const list = "### Steps\n" + "1. step\n\n".repeat(60);
+  const long = "## Big\n" + "### Intro\n" + "word\n\n".repeat(100) + list;
+
+  it("cuts an oversized section at ### so a list stays whole", () => {
+    const s = splitSections(long, 800, 50);
+    expect(s.join("")).toBe(long);
+    expect(s).toContain(list);
+  });
+
+  it("keeps version 1 splitting for decks created before 0011", () => {
+    const s = splitSections(long, 800, 50, 1);
+    expect(s.join("")).toBe(long);
+    expect(s).not.toContain(list);
+  });
+
+  it("still respects max when one ### block is itself too big", () => {
+    const s = splitSections(long, 300, 50);
+    expect(s.join("")).toBe(long);
+    for (const sec of s) expect(sec.length).toBeLessThanOrEqual(300);
+  });
 });
