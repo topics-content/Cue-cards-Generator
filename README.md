@@ -43,7 +43,7 @@ npm run dev                  # http://localhost:3000
 ### 1. Supabase
 
 1. Create a project at https://supabase.com (free plan).
-2. **SQL Editor → New query**, and run each file in `supabase/migrations/` **in order**: `0001_init.sql`, `0002_deck_sections.sql`, `0003_source_and_ist_months.sql`, `0004_budget_tier.sql`, `0005_modules.sql`, `0006_concurrency.sql`.
+2. **SQL Editor → New query**, and run each file in `supabase/migrations/` **in order**, from `0001_init.sql` to `0012_programs.sql`.
 3. **Project Settings → API Keys**:
    - `NEXT_PUBLIC_SUPABASE_URL` = the Project URL (`https://<ref>.supabase.co`, no path).
    - `SUPABASE_SERVICE_ROLE_KEY` = the **secret** key (`sb_secret_…`) or the legacy `service_role` key.

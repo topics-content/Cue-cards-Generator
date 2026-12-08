@@ -2,10 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ModuleCombobox } from "@/components/ModuleCombobox";
+import { ProgramSelect } from "@/components/ProgramSelect";
 import { DeckRunner } from "@/components/DeckRunner";
 import { Spinner } from "@/components/Spinner";
 import { inr, tokens, usd } from "@/lib/format";
-import { PROGRAMS } from "@/lib/programs";
 
 type Parsed = {
   text: string;
@@ -46,7 +46,7 @@ function putWithProgress(url: string, file: File, onPct: (pct: number) => void) 
   });
 }
 
-export function NewDeck({ inrRate }: { inrRate: number }) {
+export function NewDeck({ inrRate, programs }: { inrRate: number; programs: string[] }) {
   const [program, setProgram] = useState("");
   const [moduleName, setModuleName] = useState("");
   const [className, setClassName] = useState("");
@@ -203,10 +203,7 @@ export function NewDeck({ inrRate }: { inrRate: number }) {
         <div className="grid gap-6 sm:grid-cols-2">
           <div>
             <label htmlFor="program" className={label}>Program</label>
-            <select id="program" className={field} value={program} onChange={(e) => setProgram(e.target.value)}>
-              <option value="">Select a program</option>
-              {PROGRAMS.map((p) => <option key={p}>{p}</option>)}
-            </select>
+            <ProgramSelect id="program" className={field} value={program} onChange={setProgram} initial={programs} />
           </div>
           <div>
             <label htmlFor="module" className={label}>Module</label>

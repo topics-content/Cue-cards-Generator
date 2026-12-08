@@ -4,8 +4,6 @@ import { addTableStyle, alignCardsToHeadings } from "@/lib/cards";
 import { db } from "@/lib/db";
 import type { Usage } from "@/lib/usage";
 
-export { PROGRAMS } from "@/lib/programs";
-
 /** "React  Basics " and "react basics" must group together. */
 export const normalizeModule = (m: string) => m.trim().replace(/\s+/g, " ").toLowerCase();
 

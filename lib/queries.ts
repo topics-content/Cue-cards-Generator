@@ -2,6 +2,7 @@ import "server-only";
 import type { DeckStat } from "@/lib/admin-stats";
 import { stripOuterFence } from "@/lib/cards";
 import { db } from "@/lib/db";
+import { DEFAULT_PROGRAMS } from "@/lib/programs";
 
 const PAGE = 1000; // Supabase returns at most 1000 rows per request
 
@@ -106,6 +107,18 @@ export async function getDeckDetail(id: string): Promise<DeckDetail | null> {
       cachedTokens: Number(c?.cached_tokens ?? 0), costUsd: Number(c?.total_cost_usd ?? 0),
     },
   };
+}
+
+export const isMissingTable = (err: unknown) => ["42P01", "PGRST205"].includes((err as { code?: string }).code ?? "");
+
+/** Program names, A to Z. Falls back to the built-in list if migration 0012 isn't applied. */
+export async function listPrograms(): Promise<string[]> {
+  const { data, error } = await db().from("programs").select("name").order("name");
+  if (error) {
+    if (isMissingTable(error)) return [...DEFAULT_PROGRAMS];
+    throw error;
+  }
+  return (data ?? []).map((r) => r.name).sort((a, b) => a.localeCompare(b));
 }
 
 /** Saved module names for a Program, A to Z. Falls back to names used on past cue cards if migration 0005 isn't applied. */

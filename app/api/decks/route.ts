@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
-import { createDeck, PROGRAMS } from "@/lib/decks";
+import { createDeck } from "@/lib/decks";
 import { llmModel } from "@/lib/openrouter";
+import { listPrograms } from "@/lib/queries";
 
 const INPUT_TYPES = ["ipynb", "md", "docx", "gdoc"];
 
@@ -17,14 +18,14 @@ export async function POST(req: Request) {
   const inputType = String(b?.inputType ?? "");
   const source = typeof b?.source === "string" ? b.source : "";
 
-  if (!(PROGRAMS as readonly string[]).includes(program))
-    return NextResponse.json({ error: "Pick a Program." }, { status: 400 });
   if (!moduleName || !className)
     return NextResponse.json({ error: "Module and Class Name are required." }, { status: 400 });
   if (!INPUT_TYPES.includes(inputType) || !source.trim() || source.length > 600_000)
     return NextResponse.json({ error: "Invalid input." }, { status: 400 });
 
   try {
+    if (!(await listPrograms()).includes(program))
+      return NextResponse.json({ error: "Pick a Program." }, { status: 400 });
     const created = await createDeck({
       createdBy: guard.user.email,
       program,
