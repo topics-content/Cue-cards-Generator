@@ -201,3 +201,5 @@ duplicated another rule or actively fought the CRITICAL wording-fidelity rule in
     Explanation card, which was reverted. prose-cards.md unchanged: its source has no `##` headings, so
     the step is a no-op there. No eval run.
 \n2026-12-07: continuity note (lib/prompts.ts runningSummary) no longer includes the previous output's text. The model had copied it into the next section.\n
+2026-12-08: content after a quiz now starts a new card after the quiz explanation, instead of going into the `##` card above the quiz. The old rule (and the matching merge in lib/cards.ts) moved script content out of order. No eval run.
+2026-12-08: notebook-cards.md had the playground and Ask AI blocks above Quiz 3 and Quiz 5, while notebook-source.md has them after. Moved into their own cards after each quiz explanation (19 -> 21 cards), text unchanged.

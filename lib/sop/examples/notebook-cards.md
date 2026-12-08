@@ -181,7 +181,7 @@ GreenSort can now compute all three raw scores, $z_{\text{Paper}}$, $z_{\text{Pl
 ---
 title: Section 3 From Raw Scores to a Fair Vote
 description: Introduces softmax as the fix for independent sigmoid outputs
-duration: 1080
+duration: 780
 card_type: cue_card
 ---
 
@@ -207,6 +207,46 @@ Raw scores $z_j$ can be negative, since they come from a plain linear combinatio
 
 Once every score is positive, dividing each one by the total simply rescales the three numbers so that they add up to exactly 1.
 We interpret these normalized outputs as the model's predicted probabilities. Whether those probabilities are well calibrated is a separate question.
+
+---
+title: Quiz 3
+description: Identifying which bin gets the highest softmax probability
+duration: 90
+card_type: quiz_card
+---
+
+# Question
+
+GreenSort's three neurons output raw scores `z_Paper = 2`, `z_Plastic = 1`, `z_Metal = 0`.
+
+Which bin will receive the highest softmax probability?
+
+# Choices
+
+- [x] Paper
+- [ ] Plastic
+- [ ] Metal
+- [ ] All three will be exactly equal
+
+---
+title: Quiz 3 Explanation
+description: Explains why Paper gets the highest probability
+duration: 90
+card_type: cue_card
+---
+
+## Quiz 3 Explanation
+
+**Correct Answer:** Paper
+
+**Explanation:** Softmax is a monotonic function of the raw scores: the larger the input `z`, the larger the resulting probability. Since `z_Paper = 2` is the largest of the three scores, Paper receives the largest probability once the scores are exponentiated and normalized, even without computing the exact numbers.
+
+---
+title: Interactive playground
+description: Watching softmax redistribute confidence
+duration: 300
+card_type: cue_card
+---
 
 ### Interactive playground
 
@@ -261,39 +301,6 @@ interact(
 **Ask AI:** Ask an AI assistant to explain the connection between the softmax function and the Boltzmann distribution used in statistical physics to describe the probability of a system occupying different energy states. Write down, in your own words, what the raw score $z$ corresponds to in that physical analogy.
 
 GreenSort can now turn its raw scores into three confident-looking probabilities, say 0.7 for Plastic, 0.2 for Paper, and 0.1 for Metal. But right now, $W$ and $b$ are still just the small random numbers we started with. GreenSort has no reason yet to believe these particular probabilities are any good, and no way of knowing whether this specific guess was right or badly wrong. Producing a probability is not the same as learning. Before GreenSort's weights can improve, its engineers need one more ingredient: a precise, numerical way to score exactly how wrong a given guess was, so that "wrong" becomes something a machine can react to. That is the problem we turn to next.
-
----
-title: Quiz 3
-description: Identifying which bin gets the highest softmax probability
-duration: 90
-card_type: quiz_card
----
-
-# Question
-
-GreenSort's three neurons output raw scores `z_Paper = 2`, `z_Plastic = 1`, `z_Metal = 0`.
-
-Which bin will receive the highest softmax probability?
-
-# Choices
-
-- [x] Paper
-- [ ] Plastic
-- [ ] Metal
-- [ ] All three will be exactly equal
-
----
-title: Quiz 3 Explanation
-description: Explains why Paper gets the highest probability
-duration: 90
-card_type: cue_card
----
-
-## Quiz 3 Explanation
-
-**Correct Answer:** Paper
-
-**Explanation:** Softmax is a monotonic function of the raw scores: the larger the input `z`, the larger the resulting probability. Since `z_Paper = 2` is the largest of the three scores, Paper receives the largest probability once the scores are exponentiated and normalized, even without computing the exact numbers.
 
 ---
 title: Section 4 Measuring How Wrong GreenSort Was
@@ -405,7 +412,7 @@ Let's come back to GreenSort itself. At this point, we can compute a probability
 ---
 title: Section 5 Teaching GreenSort From Its Mistakes
 description: The 5-step training loop and chef analogy
-duration: 1950
+duration: 1650
 card_type: cue_card
 ---
 
@@ -455,15 +462,6 @@ $$\frac{\partial J}{\partial w} = \frac{\partial J}{\partial p} \cdot \frac{\par
 
 Reading this from right to left: $\dfrac{\partial z}{\partial w}$ tells us how a change in a weight changes the raw score $z$; $\dfrac{\partial p}{\partial z}$ tells us how that change in $z$ changes the softmax probability $p$; and $\dfrac{\partial J}{\partial p}$ tells us how that change in $p$ changes the final loss $J$. Multiplying these three effects together, link by link along the chain, tells us exactly how much a small nudge to $w$ ultimately moves the loss $J$, which is precisely the information gradient descent needs to update $w$ in the right direction.
 
-### Ask AI: Deriving $\dfrac{\partial J}{\partial z}$ for Softmax and Cross-Entropy
-
-**Ask AI:** Ask an AI assistant to derive $\dfrac{\partial J}{\partial z}$ in full for the specific combination of softmax and Categorical Cross-Entropy, and to confirm that it simplifies neatly to $p - y$. Compare that clean, worked-out derivation with the conceptual, link-by-link chain rule explanation from this class, and note down any step you find surprising.
-
-### Interactive playground
-Visualise Forward and backward propagation
-
-<iframe src="https://shrijankumar1-maker.github.io/NN-visualiser/" width="100%" height="1000" style="border:1px solid #ccc; border-radius:8px;"></iframe>
-
 ---
 title: Quiz 5
 description: What backward propagation computes first
@@ -494,6 +492,22 @@ card_type: cue_card
 **Correct Answer:** How J changes with respect to P, i.e. dJ/dP
 
 **Explanation:** Backward propagation traces the computational graph in reverse, starting from the loss J and working backward. The very first quantity available is how J changes with respect to the node immediately before it, P, since J was computed directly from P. Every earlier partial derivative, including the one for W, is obtained by multiplying this term with further terms further back along the chain.
+
+---
+title: Ask AI Deriving the Gradient for Softmax and Cross-Entropy
+description: Ask AI prompt and the propagation visualiser
+duration: 300
+card_type: cue_card
+---
+
+### Ask AI: Deriving $\dfrac{\partial J}{\partial z}$ for Softmax and Cross-Entropy
+
+**Ask AI:** Ask an AI assistant to derive $\dfrac{\partial J}{\partial z}$ in full for the specific combination of softmax and Categorical Cross-Entropy, and to confirm that it simplifies neatly to $p - y$. Compare that clean, worked-out derivation with the conceptual, link-by-link chain rule explanation from this class, and note down any step you find surprising.
+
+### Interactive playground
+Visualise Forward and backward propagation
+
+<iframe src="https://shrijankumar1-maker.github.io/NN-visualiser/" width="100%" height="1000" style="border:1px solid #ccc; border-radius:8px;"></iframe>
 
 ---
 title: Wrap Up

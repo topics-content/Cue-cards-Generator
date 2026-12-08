@@ -196,11 +196,12 @@ function demoteHeadings(body: string): string {
 /**
  * Structure only — never touches a card's words. One card per `##` section of the source script: each
  * card is placed in a section by where its text comes from (titles are the model's own wording, so
- * they are only a fallback), and a later card from the same section is folded into that section's card
- * as an H3 — its headings move one level down, durations add up and its description is dropped. A card
- * after a quiz joins its section's card above the quiz. Quiz cards, "Quiz N Explanation", Agenda and
- * Unlock Assignment are never merged, nor is a card that can't be placed in any section. A source
- * with no `##` headings is returned unchanged.
+ * they are only a fallback), and a card from the same section as the card directly above it is folded
+ * into that card as an H3 — its headings move one level down, durations add up and its description is
+ * dropped. Content never changes order: nothing is merged across a quiz or any other card, so a
+ * section with a quiz in the middle keeps a second card after it. Quiz cards, "Quiz N Explanation",
+ * Agenda and Unlock Assignment are never merged, nor is a card that can't be placed in any section.
+ * A source with no `##` headings is returned unchanged.
  */
 export function alignCardsToHeadings(text: string, source: string): string {
   const sections = sourceSections(source);
@@ -236,7 +237,9 @@ export function alignCardsToHeadings(text: string, source: string): string {
     }
     p.section = sectionOf(p.fm, body, previous);
     if (p.section !== null) previous = p.section;
-    const above = p.section === null ? undefined : [...kept].reverse().find((k) => k.section === p.section);
+    // Only the card directly above: reaching further back would move this text ahead of what's between.
+    const last = kept[kept.length - 1];
+    const above = p.section !== null && last?.section === p.section ? last : undefined;
     if (!above) {
       kept.push(p);
       return;

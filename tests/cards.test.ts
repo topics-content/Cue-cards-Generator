@@ -36,7 +36,7 @@ describe("splitCards", () => {
   it("finds every card in the real golden examples", () => {
     for (const [file, cue, quiz] of [
       ["prose-cards", 20, 5],
-      ["notebook-cards", 14, 5],
+      ["notebook-cards", 16, 5],
     ] as const) {
       const cards = splitCards(readFileSync(`lib/sop/examples/${file}.md`, "utf8"));
       expect(cards.filter((c) => c.cardType === "cue_card")).toHaveLength(cue);
@@ -167,12 +167,22 @@ describe("alignCardsToHeadings", () => {
     expect(alignCardsToHeadings(text, source)).toContain(`### Playground\n\n${after}`);
   });
 
-  it("never merges quiz or dotted-number explanation cards; a section card after them joins its section above", () => {
+  it("never moves content across a quiz: a section card after it stays after it", () => {
     const text = card("Where", one) + quiz + card("Quiz 1.1 Explanation - why", intro) + card("Today", after);
+    expect(alignCardsToHeadings(text, source)).toBe(text);
+  });
+
+  it("merges later cards into the card that follows the quiz, not the one before it", () => {
+    const text = card("Where", one) + quiz + card("Today", after) + card("Extra", intro);
     const out = alignCardsToHeadings(text, source);
-    expect(titles(out)).toEqual(["Where", "Quiz 1.1", "Quiz 1.1 Explanation - why"]);
-    expect(splitCards(out)[0].body).toContain(after);
-    expect(splitCards(out)[2].body).toBe(intro);
+    expect(titles(out)).toEqual(["Where", "Quiz 1.1", "Today"]);
+    expect(splitCards(out)[0].body).toBe(one);
+    expect(splitCards(out)[2].body).toContain(`### Extra\n\n${intro}`);
+  });
+
+  it("never moves content across a card it cannot place", () => {
+    const text = card("Where", one) + card("Mystery", "nothing like it") + card("Today", after);
+    expect(alignCardsToHeadings(text, source)).toBe(text);
   });
 
   it("never merges Agenda, Unlock Assignment, or a card it cannot place", () => {
