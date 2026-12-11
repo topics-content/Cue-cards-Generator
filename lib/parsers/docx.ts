@@ -1,4 +1,5 @@
 import mammoth from "mammoth";
+import { prepareDocx } from "./docxPrep";
 
 // mammoth's TypeScript definitions omit convertToMarkdown and the real shape of `images`.
 type MammothImage = { altText?: string };
@@ -23,9 +24,14 @@ export type DocxResult = { text: string; imageCount: number };
 export async function convertDocxToMarkdown(buffer: Buffer): Promise<DocxResult> {
   let imageCount = 0;
   const m = mammoth as unknown as MammothMd;
+  // Equations, code blocks and tables (see docxPrep.ts). If that step fails, convert as before.
+  const prepared = await prepareDocx(buffer).catch((err) => {
+    console.warn("docx equation/code/table step failed; converting without it", err);
+    return { buffer, restore: (md: string) => md };
+  });
   const { value } = await m.convertToMarkdown(
-    { buffer },
+    { buffer: prepared.buffer },
     { convertImage: m.images.imgElement(() => ({ src: "image-placeholder", alt: `plot-${++imageCount}` })) },
   );
-  return { text: value, imageCount };
+  return { text: prepared.restore(value), imageCount };
 }
